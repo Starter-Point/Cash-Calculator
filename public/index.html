@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0e0f12">
+<title>Калькулятор купюр</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Купюри">
+<style>
+  :root{
+    --bg:#0e0f12;
+    --surface:#181a1f;
+    --surface-2:#23262e;
+    --border:#2b2f39;
+    --text:#f2f4f7;
+    --muted:#8b919e;
+    --accent:#e6322a;        /* НП червоний */
+    --accent-deep:#9e1c16;
+    --good:#46d17a;
+    --radius:16px;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Roboto Mono",monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    padding-bottom:140px; /* місце під футер */
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:14px 12px 0}
+
+  /* ---- шапка ---- */
+  header{
+    display:flex;align-items:center;justify-content:space-between;
+    gap:10px;margin-bottom:14px;
+  }
+  header h1{font-size:18px;margin:0;font-weight:700;letter-spacing:.2px}
+  header .sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+  /* ---- повзунок кас ---- */
+  .slider-card{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:14px;margin-bottom:14px;
+  }
+  .slider-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+  .slider-top .lbl{font-size:13px;color:var(--muted)}
+  .slider-top .val{font-family:var(--mono);font-size:20px;font-weight:700}
+  .slider-top .val b{color:var(--accent)}
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:6px;
+    background:var(--surface-2);border-radius:999px;outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:28px;height:28px;border-radius:50%;
+    background:var(--accent);border:3px solid #fff2;cursor:pointer;
+    box-shadow:0 2px 8px #0008;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:28px;height:28px;border-radius:50%;background:var(--accent);
+    border:3px solid #fff2;cursor:pointer;
+  }
+  .ticks{display:flex;justify-content:space-between;margin-top:6px;padding:0 2px;
+    font-family:var(--mono);font-size:11px;color:var(--muted)}
+
+  /* ---- блок (сейф / каса) ---- */
+  .block{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);margin-bottom:12px;overflow:hidden;
+  }
+  .block.hidden{display:none}
+  .b-head{
+    display:flex;align-items:center;gap:10px;padding:14px;cursor:pointer;
+    user-select:none;-webkit-tap-highlight-color:transparent;
+  }
+  .b-head .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+  .b-head .dot.safe{background:var(--good)}
+  .b-head .name{font-weight:600;font-size:15px;flex:1}
+  .b-head .bsum{font-family:var(--mono);font-weight:700;font-size:15px;white-space:nowrap}
+  .b-head .bsum.zero{color:var(--muted);font-weight:500}
+  .b-head .chev{color:var(--muted);transition:transform .2s;flex:none;width:18px;text-align:center}
+  .block.open .chev{transform:rotate(180deg)}
+  .b-clear{
+    background:none;border:none;color:var(--muted);font-size:18px;padding:4px 6px;
+    border-radius:8px;cursor:pointer;line-height:1;
+  }
+  .b-clear:active{background:var(--surface-2)}
+  .b-body{display:none;padding:0 14px 8px}
+  .block.open .b-body{display:block}
+
+  .grp-lbl{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
+    margin:10px 2px 6px}
+
+  .row{
+    display:grid;grid-template-columns:62px 1fr auto;align-items:center;gap:10px;
+    padding:6px 0;
+  }
+  .nom{
+    font-family:var(--mono);font-weight:700;font-size:15px;text-align:center;
+    background:var(--surface-2);border-radius:10px;padding:8px 0;color:var(--text);
+  }
+  .row input.cnt{
+    width:100%;font-size:16px;font-family:var(--mono);
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:11px 12px;outline:none;text-align:center;
+  }
+  .row input.cnt:focus{border-color:var(--accent)}
+  .row input.cnt::placeholder{color:#586070}
+  .rsum{font-family:var(--mono);font-size:14px;min-width:78px;text-align:right;color:var(--muted)}
+  .rsum.has{color:var(--text)}
+
+  /* ---- плаваючий футер ---- */
+  .footer{
+    position:fixed;left:0;right:0;bottom:0;z-index:45; /* над шторкою (40), під модалками (50+) */
+    padding:0 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .fbar{
+    max-width:560px;margin:0 auto;
+    background:linear-gradient(180deg,var(--accent),var(--accent-deep));
+    border-radius:18px;padding:14px 18px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    box-shadow:0 8px 28px #000a, 0 0 0 1px #ffffff14 inset;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+  }
+  .fbar .ftxt .l1{font-size:12px;color:#ffffffcc;letter-spacing:.3px}
+  .fbar .ftxt .l2{font-family:var(--mono);font-size:13px;color:#ffffffaa;margin-top:1px}
+  .fbar .ftxt{min-width:0;flex:1}
+  .fbar .ftxt div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fbar .ftot{font-family:var(--mono);font-weight:800;font-size:clamp(18px,5.6vw,24px);white-space:nowrap}
+  .fbar .ficon{transition:transform .25s}
+  .footer.open .ficon{transform:rotate(180deg)}
+
+  /* ---- шторка розбивки ---- */
+  .backdrop{
+    position:fixed;inset:0;background:#000a;z-index:25;opacity:0;visibility:hidden;
+    transition:opacity .2s;
+  }
+  .backdrop.open{opacity:1;visibility:visible}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:40;
+    background:var(--surface);border-top-left-radius:22px;border-top-right-radius:22px;
+    border-top:1px solid var(--border);
+    padding:8px 16px calc(150px + env(safe-area-inset-bottom));
+    transform:translateY(110%);transition:transform .28s cubic-bezier(.2,.8,.2,1);
+    max-width:560px;margin:0 auto;max-height:86vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  }
+  .sheet.open{transform:translateY(0)}
+  .grab{width:40px;height:4px;border-radius:999px;background:var(--border);margin:8px auto 14px}
+  .sheet h2{font-size:15px;margin:0 0 10px}
+  .sec-h{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
+    margin:18px 0 4px;padding-top:6px}
+  .sec-h:first-child{margin-top:4px}
+  .brk{display:flex;justify-content:space-between;align-items:center;
+    padding:11px 0;border-bottom:1px solid var(--border);font-size:15px}
+  .brk .bk-name{display:flex;align-items:center;gap:9px}
+  .brk .bk-name .d{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+  .brk .bk-name .d.safe{background:var(--good)}
+  .brk .bk-val{font-family:var(--mono);font-weight:700}
+  .brk.muted .bk-val{color:var(--muted);font-weight:500}
+  .brk .bk-name{cursor:pointer}
+  .bkcb{width:20px;height:20px;accent-color:var(--accent);flex:none;margin:0}
+  .brk.off{opacity:.5}
+  .brk.off .bk-val{text-decoration:line-through}
+  .brk.z0 .bk-val{color:var(--muted);font-weight:500}
+  .brk.sub{border-bottom:1px solid var(--border)}
+  .brk.sub .bk-name{font-weight:600;color:var(--muted)}
+  .brk.sub .bk-val{color:var(--text)}
+  .brk.total{border-bottom:none;margin-top:6px;padding-top:14px}
+  .brk.total .bk-name{font-weight:700;font-size:16px}
+  .brk.total .bk-val{font-size:20px;color:var(--accent)}
+  /* рядок номіналу: номінал · кількість · сума */
+  .brk.den{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center}
+  .brk.den .dn{font-family:var(--mono);font-weight:700;background:var(--surface-2);
+    border-radius:8px;text-align:center;padding:5px 0;font-size:13px}
+  .brk.den .dc{font-family:var(--mono);color:var(--muted);font-size:14px}
+  .brk.den .ds{font-family:var(--mono);font-weight:700;text-align:right;font-size:14px}
+  .recon .fld{margin:6px 0 0;font-family:var(--mono)}
+  .brk.short .bk-val{color:#ff6b6b}
+  .brk.over .bk-val{color:var(--good)}
+  .brk.ok .bk-val{color:var(--muted)}
+  .actions{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+  .actions .btn{min-width:28%}
+  .btn{flex:1;padding:13px;border-radius:12px;font-size:14px;font-weight:600;
+    cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .btn.export{background:var(--surface-2);border:1px solid var(--border);color:var(--text)}
+  .btn.export:active{background:#2c3038}
+  .btn.clear{background:none;border:1px solid var(--accent);color:var(--accent)}
+  .btn.clear:active{background:#e6322a18}
+
+  /* ---- вікно експорту ---- */
+  .ex-back{position:fixed;inset:0;background:#000c;z-index:50;opacity:0;visibility:hidden;
+    transition:opacity .2s}
+  .ex-back.open{opacity:1;visibility:visible}
+  .ex-modal{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:60;
+    width:92%;max-width:520px;max-height:84vh;display:flex;flex-direction:column;
+    background:var(--surface);border:1px solid var(--border);border-radius:18px;
+    padding:16px;box-shadow:0 12px 40px #000c;
+  }
+  .ex-modal h3{margin:0 0 4px;font-size:16px}
+  .ex-modal .hint{font-size:12px;color:var(--muted);margin:0 0 12px}
+  .ex-ta{flex:1;min-height:180px;width:100%;resize:none;font-family:var(--mono);
+    font-size:12px;line-height:1.45;background:var(--surface-2);color:var(--text);
+    border:1px solid var(--border);border-radius:12px;padding:12px;outline:none}
+  .ex-btns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .ex-btns .btn{flex:1;min-width:90px}
+  .btn.primary{background:var(--accent);border:1px solid var(--accent);color:#fff}
+  .btn.primary:active{background:var(--accent-deep)}
+  .btn.ghost{background:var(--surface-2);border:1px solid var(--border);color:var(--text)}
+  .btn.ghost:active{background:#2c3038}
+  .ex-file{width:100%;font-size:13px;color:var(--muted);margin:0 0 10px}
+  .ex-file::file-selector-button{font:inherit;margin-right:10px;padding:9px 12px;
+    border-radius:10px;border:1px solid var(--border);background:var(--surface-2);
+    color:var(--text);font-weight:600;cursor:pointer}
+
+  /* ---- акаунти / хмара ---- */
+  .auth-area{display:flex;align-items:center;gap:8px;flex:none}
+  .userchip{font-size:12px;color:var(--muted);font-family:var(--mono);text-align:right;
+    max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .authbtn{background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer}
+  .linkbtn{background:none;border:none;color:var(--accent);font-size:12px;cursor:pointer;padding:4px}
+  .fmain{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:1;
+    cursor:pointer;min-width:0}
+  .pushbtn{position:relative;flex:none;width:48px;height:48px;border-radius:14px;
+    border:1px solid #ffffff33;background:#ffffff1f;color:#fff;font-size:20px;cursor:pointer;
+    -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+  .pushbtn:active{background:#ffffff33}
+  .qbadge{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;
+    background:#111;color:#fff;font-size:11px;font-family:var(--mono);align-items:center;
+    justify-content:center;padding:0 4px;display:none}
+  .qbadge.on{display:flex}
+  .fld{width:100%;font-size:16px;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);border-radius:12px;padding:12px;outline:none;margin-bottom:10px}
+  .fld:focus{border-color:var(--accent)}
+  .err{color:#ff6b6b;font-size:13px;min-height:16px;margin-bottom:6px}
+  .hxlist{max-height:52vh;overflow-y:auto;margin:4px 0 12px}
+  .hxitem{display:block;width:100%;text-align:left;background:var(--surface-2);
+    border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:8px;
+    cursor:pointer;color:var(--text)}
+  .hxitem:active{background:#2c3038}
+  .hxitem .hx1{font-weight:600;font-size:14px}
+  .hxitem .hx2{font-size:12px;color:var(--muted);margin-top:2px}
+  .hxitem{position:relative;padding-right:46px}
+  .hxdel{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:8px;
+    background:none;border:1px solid var(--border);color:var(--muted);font-size:15px;cursor:pointer}
+  .hxdel:active{background:#2c3038}
+  .hxsum .brk{padding:8px 0;font-size:14px}
+  .hxsum .sec-h:first-child{margin-top:0}
+  .hxitem .hx3{font-family:var(--mono);font-size:13px;margin-top:4px}
+  .usrow{display:flex;gap:8px}
+  .usrow .fld{flex:1;min-width:0}
+  .usrow select.fld{flex:none;width:auto}
+  .usitem{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;
+    padding:10px 12px;margin-bottom:8px}
+  .usitem.off{opacity:.55}
+  .usitem .u1{font-weight:600;font-size:14px;word-break:break-all}
+  .usitem .u2{font-size:12px;color:var(--muted);margin-top:2px}
+  .usitem .u3{display:flex;gap:6px;margin-top:8px}
+  .usitem .u3 .btn{padding:8px;font-size:13px}
+  .toast{position:fixed;left:50%;bottom:96px;z-index:70;background:#111;
+    border:1px solid var(--border);color:#fff;padding:10px 16px;border-radius:12px;
+    font-size:13px;max-width:90%;text-align:center;
+    opacity:0;visibility:hidden;transform:translateX(-50%) translateY(20px);
+    transition:opacity .2s,transform .2s}
+  .toast.on{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+
+  /* ---- фото → числа ---- */
+  .ocr-modal{position:fixed;inset:0;z-index:60;background:var(--bg);display:none;flex-direction:column;
+    padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+  .ocr-modal h3{margin:0 0 4px;font-size:16px}
+  .ocr-modal .hint{font-size:12px;color:var(--muted);margin:0 0 8px;line-height:1.45}
+  .ocr-stage{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+  #ocrCanvas{width:100%;display:block;touch-action:none;border-radius:10px}
+  #ocrGrid{width:100%;display:block;border-radius:10px;margin-bottom:10px}
+  .ocr-vals{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+  .ocr-vals label{display:grid;grid-template-columns:62px 1fr;gap:8px;align-items:center}
+  .ocr-vals .fld{margin:0;padding:9px;text-align:center;font-family:var(--mono)}
+  .ocr-vals .fld.unsure{border-color:#f5a623;background:#f5a62318}
+  .ocr-tot{display:flex;justify-content:space-between;font-family:var(--mono);font-weight:700;
+    font-size:18px;margin:14px 2px 4px}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Калькулятор купюр</h1>
+      <div class="sub">Сейф + каси · перерахунок готівки</div>
+    </div>
+    <div id="authArea" class="auth-area"></div>
+  </header>
+
+  <div class="slider-card">
+    <div class="slider-top">
+      <span class="lbl">Кількість кас</span>
+      <span class="val"><b id="kasaNum">1</b> / 5</span>
+    </div>
+    <input type="range" id="kasaSlider" min="1" max="5" step="1" value="1">
+    <div class="ticks"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div>
+  </div>
+
+  <div id="blocks"></div>
+</div>
+
+<!-- футер -->
+<div class="footer" id="footer">
+  <div class="fbar" id="fbar">
+    <div class="fmain" id="fmain">
+      <div class="ftxt">
+        <div class="l1">Загальна сума</div>
+        <div class="l2" id="ftSub">сейф + усі каси</div>
+      </div>
+      <span class="ftot" id="grandTotal">0 ₴</span>
+      <span class="ficon">▲</span>
+    </div>
+    <button class="pushbtn" id="pushBtn" title="Надіслати на сервер (утримуй — з міткою)">☁<span class="qbadge" id="qBadge"></span></button>
+  </div>
+</div>
+
+<!-- розбивка -->
+<div class="backdrop" id="backdrop"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <div id="breakdown"></div>
+  <div class="recon">
+    <div class="sec-h">Звірка · очікувано в касі</div>
+    <input class="fld" id="expInput" inputmode="decimal" placeholder="Сума за програмою, ₴" autocomplete="off" maxlength="12">
+    <div id="reconRes"></div>
+  </div>
+  <div class="actions">
+    <button class="btn export" id="exportJson">Експорт</button>
+    <button class="btn ghost" id="importJson">Імпорт</button>
+    <button class="btn ghost" id="histBtn">Історія</button>
+    <button class="btn ghost" id="usersBtn" style="display:none">Касири</button>
+    <button class="btn clear" id="clearAll">Очистити</button>
+  </div>
+</div>
+
+<!-- вікно імпорту -->
+<div class="ex-back" id="imBack"></div>
+<div class="ex-modal" id="imModal" style="display:none">
+  <h3>Імпорт JSON</h3>
+  <p class="hint">Обери файл експорту або встав текст JSON.</p>
+  <input type="file" id="imFile" class="ex-file" accept="application/json,.json">
+  <textarea class="ex-ta" id="imText" placeholder="…або встав сюди вміст JSON"></textarea>
+  <div class="ex-btns">
+    <button class="btn primary" id="imApply">Завантажити дані</button>
+    <button class="btn ghost" id="imClose">Закрити</button>
+  </div>
+</div>
+
+<!-- вікно експорту -->
+<div class="ex-back" id="exBack"></div>
+<div class="ex-modal" id="exModal" style="display:none">
+  <h3>Експорт JSON</h3>
+  <p class="hint">Скопіюй текст або збережи файл.</p>
+  <textarea class="ex-ta" id="exText" readonly></textarea>
+  <div class="ex-btns">
+    <button class="btn primary" id="exCopy">Копіювати</button>
+    <button class="btn ghost" id="exDownload">Завантажити</button>
+    <button class="btn ghost" id="exShare" style="display:none">Поділитися</button>
+    <button class="btn ghost" id="exClose">Закрити</button>
+  </div>
+</div>
+
+<!-- вхід не пропущено: пошти нема серед касирів або акаунт вимкнено -->
+<div class="ex-back" id="authBack"></div>
+<div class="ex-modal" id="authModal" style="display:none">
+  <h3>Вхід</h3>
+  <p class="hint" id="authMsg"></p>
+  <div class="ex-btns">
+    <button class="btn primary" id="authSwitch">Увійти іншою поштою</button>
+    <button class="btn ghost" id="authClose">Закрити</button>
+  </div>
+</div>
+
+<!-- касири (лише адмін) -->
+<div class="ex-back" id="usBack"></div>
+<div class="ex-modal" id="usModal" style="display:none">
+  <h3>Касири</h3>
+  <p class="hint">Людина входить кодом, який прийде на її пошту.</p>
+  <input class="fld" id="usEmail" type="email" placeholder="Пошта" autocomplete="off" autocapitalize="none" spellcheck="false">
+  <div class="usrow">
+    <input class="fld" id="usBranch" placeholder="Точка (напр. Київ-5)">
+    <select class="fld" id="usRole"><option value="cashier">Касир</option><option value="admin">Адмін</option></select>
+  </div>
+  <div class="err" id="usErr"></div>
+  <button class="btn primary" id="usAdd" style="flex:none">Додати</button>
+  <div class="hxlist" id="usList"></div>
+  <div class="ex-btns">
+    <button class="btn ghost" id="usClose">Закрити</button>
+  </div>
+</div>
+
+<!-- надіслати на сервер -->
+<div class="ex-back" id="pushBack"></div>
+<div class="ex-modal" id="pushModal" style="display:none">
+  <h3>Надіслати на сервер</h3>
+  <p class="hint">Знімок поточного розрахунку побачать касири твоєї точки.</p>
+  <input class="fld" id="pushLabel" placeholder="Мітка (напр. вечірня зміна)">
+  <input class="fld" id="pushReg" placeholder="Каса / зміна (необовʼязково)">
+  <div class="err" id="pushErr"></div>
+  <div class="ex-btns">
+    <button class="btn primary" id="pushSend">Надіслати</button>
+    <button class="btn ghost" id="pushCancel">Скасувати</button>
+  </div>
+</div>
+
+<!-- історія -->
+<div class="ex-back" id="hxBack"></div>
+<div class="ex-modal" id="hxModal" style="display:none">
+  <h3>Історія · знімки</h3>
+  <select class="fld" id="hxBranch" style="display:none"><option value="">Усі точки</option></select>
+  <div class="hxlist" id="hxList"></div>
+  <div class="ex-btns">
+    <button class="btn ghost" id="hxClose">Закрити</button>
+  </div>
+</div>
+
+<!-- фото покупюрного калькулятора NovaPay → числа -->
+<input type="file" id="ocrFile" accept="image/*" style="display:none">
+<div class="ocr-modal" id="ocrModal">
+  <div id="ocrStep1" style="display:flex;flex-direction:column;flex:1;min-height:0">
+    <h3>Фото → кути</h3>
+    <p class="hint">Перетягни 4 точки на кути таблиці: <b>↖</b> поле «20 ₴» · <b>↗</b> сума «500 ₴» ·
+      <b>↘</b> сума «10 ₴» · <b>↙</b> поле «1 ₴».</p>
+    <div class="ocr-stage"><canvas id="ocrCanvas"></canvas></div>
+    <div class="ex-btns">
+      <button class="btn primary" id="ocrRead">Розпізнати</button>
+      <button class="btn ghost" id="ocrCancel">Скасувати</button>
+    </div>
+  </div>
+  <div id="ocrStep2" style="display:none;flex-direction:column;flex:1;min-height:0">
+    <h3 id="ocrTitle">Перевір числа</h3>
+    <p class="hint">Червоні рамки мають лягти на поля з кількістю — якщо ні, тисни «Кути». Жовті — не впевнений, глянь уважно. «Разом» має збігтися з сумою на екрані NovaPay.</p>
+    <div class="ocr-stage">
+      <canvas id="ocrGrid"></canvas>
+      <div class="ocr-vals" id="ocrVals"></div>
+      <div class="ocr-tot"><span>Разом</span><span id="ocrTotal">0 ₴</span></div>
+    </div>
+    <div class="ex-btns">
+      <button class="btn primary" id="ocrApply">Застосувати</button>
+      <button class="btn ghost" id="ocrBack">Кути</button>
+      <button class="btn ghost" id="ocrCancel2">Скасувати</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/ocr.js"></script>
+<script>
+(function(){
+  "use strict";
+  var COINS = [0.1,0.5,1,2,5,10];   // 0.1/0.5 — монети 10/50 коп; ключі в даних — "0.1"/"0.5"
+  var BILLS = [20,50,100,200,500,1000,2000];
+  var DENOMS = COINS.concat(BILLS);
+  var STORE_KEY = "npCashCalc_v1";
+  // суми рахуємо в копійках (цілі), щоб 50 коп не давали похибок float
+  function kop(d){ return Math.round(d*100); }
+  function denomLabel(d){ return d<1 ? kop(d)+" коп" : d+"₴"; }
+
+  // ---- стан ----
+  var state = { kasy:1, data:{}, included:{} };   // data[blockId][denom]; included[blockId]=false щоб виключити
+
+  function load(){
+    try{
+      var raw = localStorage.getItem(STORE_KEY);
+      if(raw){ var p = JSON.parse(raw); if(p && p.data){ state = p; } }
+    }catch(e){ /* кеш недоступний — працюємо без збереження */ }
+    if(!state.kasy || state.kasy<1 || state.kasy>5) state.kasy = 1;
+    if(!state.data) state.data = {};
+    if(!state.included || typeof state.included!=="object") state.included = {};
+  }
+  function save(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  function blockIds(){
+    var ids = ["safe"];
+    for(var i=1;i<=state.kasy;i++) ids.push("kasa-"+i);
+    return ids;
+  }
+  function blockName(id){
+    if(id==="safe") return "Сейф";
+    return "Каса " + id.split("-")[1];
+  }
+  function getCount(id,d){
+    var b = state.data[id]; if(!b) return 0;
+    var v = parseInt(b[d],10); return (isNaN(v)||v<0)?0:v;
+  }
+  function blockSum(id){
+    var s=0; for(var i=0;i<DENOMS.length;i++){ var d=DENOMS[i]; s += getCount(id,d)*kop(d); } return s;
+  }
+  function isInc(id){ return state.included[id]!==false; }   // за замовч. увімкнено
+  function includedIds(){ var a=[],ids=blockIds(); for(var i=0;i<ids.length;i++) if(isInc(ids[i])) a.push(ids[i]); return a; }
+  function grandTotal(){
+    var ids=includedIds(),s=0; for(var i=0;i<ids.length;i++) s+=blockSum(ids[i]); return s;
+  }
+  function kasySum(){
+    var s=0; for(var i=1;i<=state.kasy;i++){ var id="kasa-"+i; if(isInc(id)) s+=blockSum(id); } return s;
+  }
+  // агрегація по номіналах — лише для увімкнених блоків
+  function byDenom(){
+    var ids=includedIds(), map={};
+    for(var d=0;d<DENOMS.length;d++){ map[DENOMS[d]]={count:0,sum:0}; }
+    for(var i=0;i<ids.length;i++){
+      for(var k=0;k<DENOMS.length;k++){
+        var den=DENOMS[k], c=getCount(ids[i],den);
+        map[den].count+=c; map[den].sum+=c*kop(den);
+      }
+    }
+    return map;
+  }
+  function totalPieces(){
+    var m=byDenom(),n=0; for(var d=0;d<DENOMS.length;d++) n+=m[DENOMS[d]].count; return n;
+  }
+  function fmt(k){                                 // k — копійки
+    var o=(k%100)?{minimumFractionDigits:2,maximumFractionDigits:2}:{};
+    return (k/100).toLocaleString("uk-UA",o) + " ₴";
+  }
+  function fmtN(n){ return n.toLocaleString("uk-UA"); }
+
+  // ---- побудова блоків (усі 6, зайві ховаємо) ----
+  function denomRow(id,d){
+    var row=document.createElement("div"); row.className="row";
+    var nom=document.createElement("div"); nom.className="nom"; nom.textContent=denomLabel(d);
+    var inp=document.createElement("input");
+    inp.className="cnt"; inp.type="text"; inp.inputMode="numeric"; inp.placeholder="0";
+    inp.setAttribute("pattern","[0-9]*"); inp.autocomplete="off"; inp.maxLength=6;
+    var saved=(state.data[id]||{})[d]; if(saved!=null) inp.value=saved;
+    var sum=document.createElement("div"); sum.className="rsum";
+
+    function refresh(){
+      var v=getCount(id,d), total=v*kop(d);
+      sum.textContent = total?fmt(total):"";
+      sum.className = "rsum"+(total?" has":"");
+    }
+    inp.addEventListener("input",function(){
+      var clean=inp.value.replace(/[^0-9]/g,"").replace(/^0+(?=\d)/,"").slice(0,6);
+      if(clean!==inp.value) inp.value=clean;
+      if(!state.data[id]) state.data[id]={};
+      state.data[id][d]=clean;
+      refresh(); refreshBlock(id); refreshTotals(); save();
+    });
+    refresh();
+    row.appendChild(nom); row.appendChild(inp); row.appendChild(sum);
+    return row;
+  }
+
+  function buildBlock(id,openByDefault){
+    var block=document.createElement("section");
+    block.className="block"+(openByDefault?" open":""); block.id="block-"+id;
+
+    var head=document.createElement("div"); head.className="b-head";
+    var dot=document.createElement("span"); dot.className="dot"+(id==="safe"?" safe":"");
+    var name=document.createElement("span"); name.className="name"; name.textContent=blockName(id);
+    var bsum=document.createElement("span"); bsum.className="bsum zero"; bsum.id="bsum-"+id;
+    var cam=document.createElement("button"); cam.className="b-clear"; cam.title="З фото NovaPay"; cam.textContent="📷";
+    cam.addEventListener("click",function(ev){ ev.stopPropagation(); ocrPick(id); });
+    var clr=document.createElement("button"); clr.className="b-clear"; clr.title="Очистити блок"; clr.textContent="⌫";
+    var chev=document.createElement("span"); chev.className="chev"; chev.textContent="▲";
+
+    head.appendChild(dot); head.appendChild(name); head.appendChild(bsum);
+    head.appendChild(cam); head.appendChild(clr); head.appendChild(chev);
+    head.addEventListener("click",function(){ block.classList.toggle("open"); });
+    clr.addEventListener("click",function(ev){
+      ev.stopPropagation();
+      if(blockSum(id)>0 && !confirm("Очистити «"+blockName(id)+"»?")) return;
+      state.data[id]={};
+      var inps=block.querySelectorAll("input.cnt");
+      for(var i=0;i<inps.length;i++) inps[i].value="";
+      var sums=block.querySelectorAll(".rsum");
+      for(var j=0;j<sums.length;j++){ sums[j].textContent=""; sums[j].className="rsum"; }
+      refreshBlock(id); refreshTotals(); save();
+    });
+
+    var body=document.createElement("div"); body.className="b-body";
+    var l1=document.createElement("div"); l1.className="grp-lbl"; l1.textContent="Монети"; body.appendChild(l1);
+    for(var i=0;i<COINS.length;i++) body.appendChild(denomRow(id,COINS[i]));
+    var l2=document.createElement("div"); l2.className="grp-lbl"; l2.textContent="Купюри"; body.appendChild(l2);
+    for(var k=0;k<BILLS.length;k++) body.appendChild(denomRow(id,BILLS[k]));
+
+    block.appendChild(head); block.appendChild(body);
+    return block;
+  }
+
+  function refreshBlock(id){
+    var el=document.getElementById("bsum-"+id); if(!el) return;
+    var s=blockSum(id);
+    el.textContent=fmt(s); el.className="bsum"+(s?"":" zero");
+  }
+
+  // ---- футер + розбивка ----
+  function rowEl(name, valText, cls, dotCls){
+    var row=document.createElement("div"); row.className="brk"+(cls?(" "+cls):"");
+    var nm=document.createElement("div"); nm.className="bk-name";
+    if(dotCls!==null){ var d=document.createElement("span"); d.className="d"+(dotCls?(" "+dotCls):""); nm.appendChild(d); }
+    var t=document.createElement("span"); t.textContent=name; nm.appendChild(t);
+    var v=document.createElement("div"); v.className="bk-val"; v.textContent=valText;
+    row.appendChild(nm); row.appendChild(v); return row;
+  }
+  function secHead(txt){ var h=document.createElement("div"); h.className="sec-h"; h.textContent=txt; return h; }
+  function blockRow(id){
+    var inc=isInc(id), sum=blockSum(id);
+    var row=document.createElement("div");
+    row.className="brk blk"+(inc?(sum?"":" z0"):" off");
+    var lab=document.createElement("label"); lab.className="bk-name";
+    var cb=document.createElement("input"); cb.type="checkbox"; cb.className="bkcb"; cb.checked=inc;
+    cb.addEventListener("change",function(){ state.included[id]=cb.checked; save(); refreshTotals(); });
+    var dot=document.createElement("span"); dot.className="d"+(id==="safe"?" safe":"");
+    var t=document.createElement("span"); t.textContent=blockName(id);
+    lab.appendChild(cb); lab.appendChild(dot); lab.appendChild(t);
+    var v=document.createElement("div"); v.className="bk-val"; v.textContent=fmt(sum);
+    row.appendChild(lab); row.appendChild(v); return row;
+  }
+
+  function refreshTotals(){
+    document.getElementById("grandTotal").textContent=fmt(grandTotal());
+    var allIds=blockIds(), incIds=includedIds();
+    var sub=document.getElementById("ftSub");
+    if(sub) sub.textContent = (incIds.length===allIds.length)
+      ? "сейф + усі каси"
+      : ("вибрано: "+incIds.length+" з "+allIds.length);
+
+    var bd=document.getElementById("breakdown"); bd.innerHTML="";
+
+    // --- По блоках (з галочками) ---
+    bd.appendChild(secHead("По блоках · познач, що рахувати"));
+    bd.appendChild(blockRow("safe"));
+    for(var i=1;i<=state.kasy;i++) bd.appendChild(blockRow("kasa-"+i));
+    bd.appendChild(rowEl("Каси разом", fmt(kasySum()), "sub", null));
+    bd.appendChild(rowEl("Разом", fmt(grandTotal()), "total", null));
+
+    // --- По номіналах ---
+    var m=byDenom(), pieces=totalPieces();
+    if(pieces>0){
+      bd.appendChild(secHead("По номіналах"));
+      for(var k=0;k<DENOMS.length;k++){
+        var den=DENOMS[k], c=m[den].count; if(!c) continue;
+        var r=document.createElement("div"); r.className="brk den";
+        var dn=document.createElement("div"); dn.className="dn"; dn.textContent=denomLabel(den);
+        var dc=document.createElement("div"); dc.className="dc"; dc.textContent="× "+fmtN(c);
+        var ds=document.createElement("div"); ds.className="ds"; ds.textContent=fmt(m[den].sum);
+        r.appendChild(dn); r.appendChild(dc); r.appendChild(ds); bd.appendChild(r);
+      }
+      bd.appendChild(rowEl("Усього банкнот і монет", fmtN(pieces)+" шт", "sub", null));
+    }
+    refreshRecon();
+  }
+
+  function renderBlocks(){
+    var wrap=document.getElementById("blocks"); wrap.innerHTML="";
+    var ids=["safe","kasa-1","kasa-2","kasa-3","kasa-4","kasa-5"];
+    for(var i=0;i<ids.length;i++){
+      var id=ids[i];
+      var b=buildBlock(id, id==="safe"); // сейф відкритий за замовч.
+      var active = (id==="safe") || (parseInt(id.split("-")[1],10) <= state.kasy);
+      if(!active) b.classList.add("hidden");
+      wrap.appendChild(b);
+      refreshBlock(id);
+    }
+  }
+  function applyKasyVisibility(){
+    for(var i=1;i<=5;i++){
+      var b=document.getElementById("block-kasa-"+i);
+      if(b) b.classList.toggle("hidden", i>state.kasy);
+    }
+  }
+
+  // ---- звірка: очікувано (з програми) vs пораховано (вибрані блоки) ----
+  var expInput=document.getElementById("expInput");
+  function expectedKop(){
+    var v=String(state.expected||"").replace(/\s/g,"").replace(",",".");
+    var n=parseFloat(v); return (!v||isNaN(n)||n<0) ? null : Math.round(n*100);
+  }
+  function refreshRecon(){
+    var el=document.getElementById("reconRes"); el.innerHTML="";
+    var e=expectedKop(); if(e==null) return;
+    var d=grandTotal()-e;
+    el.appendChild(rowEl(d===0?"Збігається":(d<0?"Недостача":"Надлишок"),
+      (d>0?"+":d<0?"−":"")+fmt(Math.abs(d)), d===0?"ok":(d<0?"short":"over"), null));
+  }
+  expInput.addEventListener("input",function(){ state.expected=expInput.value; save(); refreshRecon(); });
+
+  // ---- шторка ----
+  var footer=document.getElementById("footer");
+  var sheet=document.getElementById("sheet");
+  var backdrop=document.getElementById("backdrop");
+  function openSheet(){ footer.classList.add("open"); sheet.classList.add("open"); backdrop.classList.add("open"); }
+  function closeSheet(){ footer.classList.remove("open"); sheet.classList.remove("open"); backdrop.classList.remove("open"); }
+  document.getElementById("fmain").addEventListener("click",function(){
+    sheet.classList.contains("open")?closeSheet():openSheet();
+  });
+  backdrop.addEventListener("click",closeSheet);
+
+  // ---- експорт у JSON ----
+  function buildExport(){
+    var ids=blockIds(), blocks={};
+    for(var i=0;i<ids.length;i++){
+      var id=ids[i], counts={};
+      for(var k=0;k<DENOMS.length;k++){ var d=DENOMS[k], c=getCount(id,d); if(c) counts[d]=c; }
+      blocks[id]={ name:blockName(id), counts:counts, sum:blockSum(id)/100 };
+    }
+    var m=byDenom(), den={};
+    for(var j=0;j<DENOMS.length;j++){ var dd=DENOMS[j]; den[dd]={ count:m[dd].count, sum:m[dd].sum/100 }; }
+    return {
+      exportedAt: new Date().toISOString(),
+      kasy: state.kasy,
+      blocks: blocks,
+      byDenomination: den,
+      totals: { safe:blockSum("safe")/100, kasy:kasySum()/100, all:grandTotal()/100, pieces:totalPieces() },
+      expected: expectedKop()==null ? null : expectedKop()/100,
+      included: includedIds()
+    };
+  }
+  document.getElementById("exportJson").addEventListener("click",function(){
+    var data=JSON.stringify(buildExport(), null, 2);
+    var d=new Date(), pad=function(n){return (n<10?"0":"")+n;};
+    var fname="kupury-"+d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+
+              "_"+pad(d.getHours())+pad(d.getMinutes())+".json";
+
+    var exBack=document.getElementById("exBack");
+    var exModal=document.getElementById("exModal");
+    var exText=document.getElementById("exText");
+    var exShare=document.getElementById("exShare");
+    exText.value=data;
+    exModal.style.display="flex"; exBack.classList.add("open");
+
+    // показати "Поділитися" лише якщо підтримується файлами
+    var canShareFiles=false;
+    try{
+      var testFile=new File([data],fname,{type:"application/json"});
+      canShareFiles=!!(navigator.canShare && navigator.canShare({files:[testFile]}));
+    }catch(e){}
+    exShare.style.display=canShareFiles?"":"none";
+
+    function close(){ exModal.style.display="none"; exBack.classList.remove("open"); }
+    exBack.onclick=close;
+    document.getElementById("exClose").onclick=close;
+
+    document.getElementById("exCopy").onclick=function(){
+      var btn=this, done=function(){ var t=btn.textContent; btn.textContent="Скопійовано ✓";
+        setTimeout(function(){ btn.textContent=t; },1400); };
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(data).then(done).catch(function(){ legacy(); });
+      } else { legacy(); }
+      function legacy(){
+        exText.focus(); exText.select(); exText.setSelectionRange(0,data.length);
+        try{ document.execCommand("copy"); done(); }
+        catch(e){ alert("Не вдалось скопіювати автоматично — виділи текст вручну."); }
+      }
+    };
+
+    document.getElementById("exDownload").onclick=function(){
+      try{
+        var blob=new Blob([data],{type:"application/json"});
+        var url=URL.createObjectURL(blob);
+        var a=document.createElement("a"); a.href=url; a.download=fname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); },1500);
+      }catch(e){ alert("Завантаження заблоковано тут. Скопіюй текст кнопкою «Копіювати»."); }
+    };
+
+    exShare.onclick=function(){
+      try{
+        var file=new File([data],fname,{type:"application/json"});
+        navigator.share({files:[file],title:"Калькулятор купюр"}).catch(function(){});
+      }catch(e){}
+    };
+  });
+
+  // ---- імпорт JSON ----
+  function hasData(){
+    for(var id in state.data) if(state.data.hasOwnProperty(id) && blockSum(id)>0) return true;
+    return false;
+  }
+  function confirmReplace(){
+    return !hasData() || confirm("Поточний розрахунок буде замінено. Продовжити?");
+  }
+  function clampKasy(n){ n=parseInt(n,10); if(isNaN(n)||n<1)n=1; if(n>5)n=5; return n; }
+  function applyImport(src){
+    var obj=src;                       // знімок із сервера приходить уже обʼєктом
+    if(typeof src==="string"){
+      try{ obj=JSON.parse(src); }
+      catch(e){ alert("Не вдалось прочитати JSON. Перевір вміст файлу."); return false; }
+    }
+    if(!obj || typeof obj!=="object" || !obj.blocks || typeof obj.blocks!=="object"){
+      alert("У файлі немає даних розрахунку (поля «blocks»)."); return false;
+    }
+    var allowed={}; for(var i=0;i<DENOMS.length;i++) allowed[DENOMS[i]]=true;
+    var newData={}, maxKasa=0;
+    for(var id in obj.blocks){
+      if(!obj.blocks.hasOwnProperty(id)) continue;
+      var counts=(obj.blocks[id] && obj.blocks[id].counts) || {};
+      newData[id]={};
+      for(var den in counts){
+        if(!counts.hasOwnProperty(den)) continue;
+        var dn=parseFloat(den), c=parseInt(counts[den],10);   // "0.5" — 50 коп
+        if(allowed[dn] && !isNaN(c) && c>0) newData[id][dn]=String(c);
+      }
+      var mm=/^kasa-(\d+)$/.exec(id); if(mm){ var ki=parseInt(mm[1],10); if(ki>maxKasa) maxKasa=ki; }
+    }
+    var kasy = obj.kasy ? clampKasy(obj.kasy) : clampKasy(maxKasa||1);
+    if(maxKasa>kasy) kasy=clampKasy(maxKasa);
+    // галочки з експорту: інакше сума після завантаження не збіжеться з сумою знімка
+    var inc={};
+    if(Array.isArray(obj.included)){
+      var all=["safe","kasa-1","kasa-2","kasa-3","kasa-4","kasa-5"];
+      for(var a=0;a<all.length;a++) if(obj.included.indexOf(all[a])<0) inc[all[a]]=false;
+    }
+    state.kasy=kasy; state.data=newData; state.included=inc;
+    state.expected = (typeof obj.expected==="number" && obj.expected>=0) ? String(obj.expected) : "";
+    expInput.value=state.expected;
+    save();
+    slider.value=state.kasy; kasaNum.textContent=state.kasy;
+    renderBlocks(); refreshTotals();
+    return true;
+  }
+
+  var imBack=document.getElementById("imBack");
+  var imModal=document.getElementById("imModal");
+  var imText=document.getElementById("imText");
+  var imFile=document.getElementById("imFile");
+  function imOpen(){ imText.value=""; imFile.value=""; imModal.style.display="flex"; imBack.classList.add("open"); }
+  function imClose(){ imModal.style.display="none"; imBack.classList.remove("open"); }
+  document.getElementById("importJson").addEventListener("click", imOpen);
+  imBack.onclick=imClose;
+  document.getElementById("imClose").addEventListener("click", imClose);
+  imFile.addEventListener("change", function(){
+    var f=imFile.files && imFile.files[0]; if(!f) return;
+    var r=new FileReader();
+    r.onload=function(){ imText.value=String(r.result||""); };
+    r.onerror=function(){ alert("Не вдалось прочитати файл."); };
+    r.readAsText(f);
+  });
+  document.getElementById("imApply").addEventListener("click", function(){
+    var txt=(imText.value||"").trim();
+    if(!txt){ alert("Спершу обери файл або встав текст JSON."); return; }
+    if(!confirmReplace()) return;
+    if(applyImport(txt)){ imClose(); closeSheet(); }
+  });
+
+  // ---- очистити все ----
+  document.getElementById("clearAll").addEventListener("click",function(){
+    if(!confirm("Очистити всі поля та збережений кеш?")) return;
+    state.data={}; state.included={}; state.expected=""; expInput.value="";
+    try{ localStorage.removeItem(STORE_KEY); }catch(e){}
+    renderBlocks(); refreshTotals(); closeSheet(); save();
+  });
+
+  // ---- повзунок ----
+  var slider=document.getElementById("kasaSlider");
+  var kasaNum=document.getElementById("kasaNum");
+  slider.addEventListener("input",function(){
+    state.kasy=parseInt(slider.value,10);
+    kasaNum.textContent=state.kasy;
+    applyKasyVisibility(); refreshTotals(); save();
+  });
+
+  // ===================== ФОТО → ЧИСЛА (ocr.js) =====================
+  var QUAD_KEY="np_ocr_quad", OCR_MAX=1600;
+  var ocr={ block:null, img:null, quad:null, drag:-1, res:null };
+  var ocrCanvas=document.getElementById("ocrCanvas"), ocrFile=document.getElementById("ocrFile");
+  function ocrPick(id){ ocr.block=id; ocrFile.value=""; ocrFile.click(); }
+  ocrFile.addEventListener("change",function(){
+    var f=ocrFile.files && ocrFile.files[0]; if(!f) return;
+    var url=URL.createObjectURL(f), im=new Image();
+    im.onload=function(){
+      var k=Math.min(1, OCR_MAX/Math.max(im.width,im.height));   // великі фото камери зменшуємо
+      var c=document.createElement("canvas"); c.width=Math.round(im.width*k); c.height=Math.round(im.height*k);
+      c.getContext("2d").drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
+      ocr.img=c;
+      // кути — з минулого разу (касир зазвичай знімає з того самого місця), інакше типові
+      var q=null; try{ q=JSON.parse(lsGet(QUAD_KEY)||"null"); }catch(e){}
+      if(!Array.isArray(q) || q.length!==4) q=[[.17,.41],[.78,.41],[.77,.75],[.19,.76]];
+      ocr.quad=q.map(function(p){ return [p[0]*c.width, p[1]*c.height]; });
+      ocrCanvas.width=c.width; ocrCanvas.height=c.height;
+      ocrStep(1); document.getElementById("ocrModal").style.display="flex"; ocrDraw();
+    };
+    im.onerror=function(){ URL.revokeObjectURL(url); showToast("Не вдалось відкрити фото"); };
+    im.src=url;
+  });
+  function ocrStep(n){
+    document.getElementById("ocrStep1").style.display=n===1?"flex":"none";
+    document.getElementById("ocrStep2").style.display=n===2?"flex":"none";
+  }
+  function ocrClose(){ document.getElementById("ocrModal").style.display="none"; ocr.img=null; ocr.res=null; }
+  function ocrDraw(lens){
+    var x=ocrCanvas.getContext("2d"), c=ocr.img, q=ocr.quad, u=c.width/360;   // u — «пікселі екрана»
+    x.drawImage(c,0,0);
+    x.lineWidth=2*u; x.strokeStyle="#e6322a"; x.beginPath();
+    q.forEach(function(p,i){ i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]); }); x.closePath(); x.stroke();
+    q.forEach(function(p){
+      x.beginPath(); x.arc(p[0],p[1],9*u,0,7); x.fillStyle="#e6322a55"; x.fill(); x.stroke();
+      x.beginPath(); x.arc(p[0],p[1],1.5*u,0,7); x.fillStyle="#fff"; x.fill();
+    });
+    if(lens!=null){                     // лупа: палець закриває точку — показуємо її збільшеною
+      var p=q[lens], R=60*u, z=3, cx=p[0]<c.width/2 ? c.width-R-8*u : R+8*u, cy=R+8*u;
+      x.save(); x.beginPath(); x.arc(cx,cy,R,0,7); x.clip();
+      x.drawImage(c, p[0]-R/z, p[1]-R/z, 2*R/z, 2*R/z, cx-R, cy-R, 2*R, 2*R);
+      x.strokeStyle="#e6322a"; x.lineWidth=1.5*u;
+      x.beginPath(); x.moveTo(cx-R,cy); x.lineTo(cx+R,cy); x.moveTo(cx,cy-R); x.lineTo(cx,cy+R); x.stroke();
+      x.restore(); x.beginPath(); x.arc(cx,cy,R,0,7); x.lineWidth=3*u; x.strokeStyle="#fff"; x.stroke();
+    }
+  }
+  function ocrPos(e){
+    var b=ocrCanvas.getBoundingClientRect();
+    return [(e.clientX-b.left)*ocrCanvas.width/b.width, (e.clientY-b.top)*ocrCanvas.height/b.height];
+  }
+  ocrCanvas.addEventListener("pointerdown",function(e){
+    var p=ocrPos(e), best=-1, bd=1e18;
+    ocr.quad.forEach(function(q,i){ var d=(q[0]-p[0])*(q[0]-p[0])+(q[1]-p[1])*(q[1]-p[1]); if(d<bd){ bd=d; best=i; } });
+    var reach=60*ocrCanvas.width/360;
+    if(bd>reach*reach) return;
+    ocr.drag=best; ocr.off=[ocr.quad[best][0]-p[0], ocr.quad[best][1]-p[1]];
+    ocrCanvas.setPointerCapture(e.pointerId); ocrDraw(best); e.preventDefault();
+  });
+  ocrCanvas.addEventListener("pointermove",function(e){
+    if(ocr.drag<0) return; var p=ocrPos(e);
+    ocr.quad[ocr.drag]=[Math.max(0,Math.min(ocrCanvas.width,p[0]+ocr.off[0])), Math.max(0,Math.min(ocrCanvas.height,p[1]+ocr.off[1]))];
+    ocrDraw(ocr.drag);
+  });
+  ["pointerup","pointercancel"].forEach(function(ev){
+    ocrCanvas.addEventListener(ev,function(){ if(ocr.drag<0) return; ocr.drag=-1; ocrDraw(); });
+  });
+  function ocrSum(){
+    var s=0, ins=document.querySelectorAll("#ocrVals input");
+    for(var i=0;i<ins.length;i++) s+=(parseInt(ins[i].value,10)||0)*kop(parseFloat(ins[i].dataset.d));
+    document.getElementById("ocrTotal").textContent=fmt(s);
+  }
+  document.getElementById("ocrRead").onclick=function(){
+    var c=ocr.img, w=c.width, h=c.height;
+    lsSet(QUAD_KEY, JSON.stringify(ocr.quad.map(function(p){ return [p[0]/w, p[1]/h]; })));
+    var res=ocr.res=NPOCR.read(c.getContext("2d").getImageData(0,0,w,h), ocr.quad);
+    // вирівняне фото: касир звіряє числа з ним
+    var g=res.grid, gc=document.getElementById("ocrGrid"); gc.width=g.w; gc.height=g.h;
+    var gx=gc.getContext("2d"), id=gx.createImageData(g.w,g.h);
+    for(var i=0;i<g.w*g.h;i++){ id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=g.px[i]; id.data[i*4+3]=255; }
+    gx.putImageData(id,0,0);
+    var box=document.getElementById("ocrVals"); box.innerHTML="";
+    DENOMS.forEach(function(d){
+      var cell=res.cells[String(d)]; if(!cell) return;
+      // контур поля, де ми шукали число: якщо кути не там, рамки не ляжуть на поля фото
+      var r=NPOCR.cellRect(String(d));
+      gx.lineWidth=cell.sure?2:4; gx.strokeStyle=cell.sure?"#e6322acc":"#f5a623";
+      gx.strokeRect(r.x-15,r.y-10,r.w+30,r.h+21);
+      var lab=document.createElement("label");
+      var n=document.createElement("span"); n.className="nom"; n.textContent=denomLabel(d);
+      var inp=document.createElement("input"); inp.className="fld"+(cell.sure?"":" unsure");
+      inp.inputMode="numeric"; inp.maxLength=6; inp.dataset.d=String(d); inp.value=cell.value?String(cell.value):"";
+      inp.placeholder="0";
+      inp.addEventListener("input",function(){ inp.value=inp.value.replace(/[^0-9]/g,"").slice(0,6); inp.classList.remove("unsure"); ocrSum(); });
+      lab.appendChild(n); lab.appendChild(inp); box.appendChild(lab);
+    });
+    document.getElementById("ocrTitle").textContent="Перевір числа → «"+blockName(ocr.block)+"»";
+    ocrSum(); ocrStep(2);
+  };
+  document.getElementById("ocrBack").onclick=function(){ ocrStep(1); ocrDraw(); };
+  document.getElementById("ocrCancel").onclick=ocrClose;
+  document.getElementById("ocrCancel2").onclick=ocrClose;
+  document.getElementById("ocrApply").onclick=function(){
+    var id=ocr.block;
+    if(blockSum(id)>0 && !confirm("Замінити дані «"+blockName(id)+"»?")) return;
+    var ins=document.querySelectorAll("#ocrVals input"), vals={}, data={};
+    for(var i=0;i<ins.length;i++){
+      var v=parseInt(ins[i].value,10)||0; vals[ins[i].dataset.d]=v;
+      if(v) data[ins[i].dataset.d]=String(v);
+    }
+    NPOCR.learn(ocr.res, vals);          // підтверджені цифри — нові зразки на цьому телефоні
+    state.data[id]=data; save();
+    renderBlocks(); refreshTotals();
+    var b=document.getElementById("block-"+id); if(b) b.classList.add("open");
+    ocrClose(); showToast("Застосовано до «"+blockName(id)+"»");
+  };
+
+  // ===================== ХМАРА / АКАУНТИ =====================
+  var API_BASE = "";               // "" = той самий сервер, що віддав сторінку
+  // вхід — Cloudflare Access: код на пошту, сесія в cookie (JS її не бачить)
+  var ACCESS_LOGOUT = "https://example.cloudflareaccess.com/cdn-cgi/access/logout";
+  var USER_KEY="np_user", QUEUE_KEY="np_queue", PENDING_KEY="np_pending_push";
+  var authUser=null, toastTimer=null;
+
+  function lsGet(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
+  function lsSet(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
+  function lsDel(k){ try{localStorage.removeItem(k);}catch(e){} }
+  function ssGet(k){ try{return sessionStorage.getItem(k);}catch(e){return null;} }
+  function ssSet(k,v){ try{sessionStorage.setItem(k,v);}catch(e){} }
+  function ssDel(k){ try{sessionStorage.removeItem(k);}catch(e){} }
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function defaultLabel(){ var d=new Date(),p=function(n){return(n<10?"0":"")+n;};
+    return p(d.getDate())+"."+p(d.getMonth()+1)+" "+p(d.getHours())+":"+p(d.getMinutes()); }
+  function showToast(msg){ var t=document.getElementById("toast"); if(!t)return;
+    t.textContent=msg; t.classList.add("on"); clearTimeout(toastTimer);
+    toastTimer=setTimeout(function(){ t.classList.remove("on"); },2400); }
+
+  // authUser — профіль з останнього /api/me; офлайн працюємо з ним, поки сервер не скаже інакше
+  function loadAuth(){
+    lsDel("np_token");                           // лишок від входу з паролем
+    try{ authUser=JSON.parse(lsGet(USER_KEY)||"null"); }catch(e){ authUser=null; }
+    if(authUser && !authUser.email) authUser=null;
+  }
+  function setAuth(user){
+    authUser=user;
+    if(user) lsSet(USER_KEY,JSON.stringify(user)); else lsDel(USER_KEY);
+    renderAuthArea(); updatePushBadge();
+  }
+  function login(){
+    if(navigator.onLine===false){ showToast("Немає звʼязку — увійти можна, коли зʼявиться мережа"); return; }
+    location.href=API_BASE+"/api/auth/login";    // Access спитає пошту й код, потім поверне на /#login
+  }
+  function logout(){
+    var n=readQueue().filter(mine).length;
+    if(n && !confirm("У черзі ненадісланих знімків: "+n+". Вони підуть, коли ти знову увійдеш. Вийти?")) return;
+    if(navigator.onLine===false){ showToast("Немає звʼязку — вийти можна, коли зʼявиться мережа"); return; }
+    setAuth(null);
+    // спершу cookie цього сайту, потім загальна сесія Access — інакше наступний «Увійти»
+    // на спільному телефоні пустить без коду під тією ж поштою
+    fetch("/cdn-cgi/access/logout",{credentials:"same-origin",redirect:"manual"})
+      .catch(function(){}).then(function(){ location.href=ACCESS_LOGOUT; });
+  }
+  function refreshMe(afterLogin){
+    var push=afterLogin && ssGet(PENDING_KEY); ssDel(PENDING_KEY);
+    return api("/me").then(function(u){
+      setAuth(u); flushQueue();
+      if(afterLogin) showToast("Вхід: "+u.email);
+      if(push) quickPush();
+    }, function(e){
+      if(e.status===403){ setAuth(null); showDenied(e.message); }
+      else if(afterLogin && e.status===401) showToast("Вхід не завершено");
+      // мережа або 5xx — лишаємо збережений профіль
+    });
+  }
+
+  function api(path, opts){
+    opts=opts||{};
+    var init={ method: opts.method||"GET", credentials:"same-origin", redirect:"manual", headers:{} };
+    if(opts.body){ init.headers["Content-Type"]="application/json"; init.body=JSON.stringify(opts.body); }
+    return fetch(API_BASE+"/api"+path, init).then(function(r){
+      // сесія Access скінчилась: Cloudflare відповідає переадресацією на сторінку входу
+      if(r.type==="opaqueredirect"){ if(authUser) setAuth(null);
+        var gone=new Error("Потрібен вхід"); gone.status=401; throw gone; }
+      return r.text().then(function(t){
+        var data; try{ data=t?JSON.parse(t):{}; }catch(e){ data={}; }
+        if(!r.ok){
+          if(r.status===401 && authUser) setAuth(null);
+          var err=new Error((data&&data.error)||("Помилка "+r.status));
+          err.status=r.status; throw err;
+        }
+        return data;
+      });
+    }, function(){ throw new Error("Немає звʼязку"); });   // мережа: err.status нема
+  }
+  // лишити в черзі: нема мережі, сервер/таблиця тимчасово недоступні, сесія скінчилась
+  function keepQueued(e){
+    return !e.status || e.status>=500 || e.status===401 || e.status===408 || e.status===429;
+  }
+  function uid(){
+    if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "c-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,12);
+  }
+
+  function renderAuthArea(){
+    var el=document.getElementById("authArea"); if(!el) return; el.innerHTML="";
+    if(authUser){
+      var chip=document.createElement("div"); chip.className="userchip";
+      chip.textContent=authUser.email+(authUser.branch?(" · "+authUser.branch):"");
+      chip.title=chip.textContent;
+      var out=document.createElement("button"); out.className="linkbtn"; out.textContent="Вийти"; out.onclick=logout;
+      el.appendChild(chip); el.appendChild(out);
+    } else {
+      var b=document.createElement("button"); b.className="authbtn"; b.textContent="Увійти ☁"; b.onclick=login;
+      el.appendChild(b);
+    }
+    var ub=document.getElementById("usersBtn");
+    if(ub) ub.style.display=(authUser && authUser.role==="admin")?"":"none";
+  }
+
+  // --- модалки-хелпери ---
+  function mOpen(m,b){ document.getElementById(m).style.display="flex"; document.getElementById(b).classList.add("open"); }
+  function mClose(m,b){ document.getElementById(m).style.display="none"; document.getElementById(b).classList.remove("open"); }
+
+  // --- вхід пройдено, але сервер не пускає ---
+  function showDenied(msg){ document.getElementById("authMsg").textContent=msg; mOpen("authModal","authBack"); }
+  function closeAuth(){ mClose("authModal","authBack"); }
+  document.getElementById("authBack").onclick=closeAuth;
+  document.getElementById("authClose").onclick=closeAuth;
+  document.getElementById("authSwitch").onclick=function(){ closeAuth(); logout(); };
+
+  // --- касири (адмін) ---
+  var ROLE_NAMES={ admin:"адмін", cashier:"касир", disabled:"вимкнено" };
+  function openUsers(){
+    document.getElementById("usErr").textContent="";
+    mOpen("usModal","usBack"); loadUsers();
+  }
+  function closeUsers(){ mClose("usModal","usBack"); }
+  function loadUsers(){
+    var list=document.getElementById("usList"); list.textContent="Завантаження…";
+    api("/users").then(function(rows){
+      list.innerHTML="";
+      rows.forEach(function(u){
+        var it=document.createElement("div"); it.className="usitem"+(u.role==="disabled"?" off":"");
+        it.innerHTML="<div class='u1'>"+esc(u.email)+"</div>"+
+          "<div class='u2'>"+esc(ROLE_NAMES[u.role]||u.role)+(u.branch?(" · "+esc(u.branch)):"")+"</div>";
+        if(authUser && u.id!==authUser.id){      // себе не вимикаємо й не понижуємо
+          var acts=document.createElement("div"); acts.className="u3";
+          var br=document.createElement("button"); br.className="btn ghost"; br.textContent="Точка";
+          br.onclick=function(){
+            var b=prompt("Точка для "+u.email, u.branch||""); if(b===null) return;
+            patchUser(u.id,{ branch:b });
+          };
+          var tg=document.createElement("button"); tg.className="btn ghost";
+          tg.textContent=u.role==="disabled"?"Увімкнути":"Вимкнути";
+          tg.onclick=function(){
+            if(u.role!=="disabled" && !confirm("Вимкнути "+u.email+"? Увійти більше не вийде.")) return;
+            patchUser(u.id,{ role: u.role==="disabled"?"cashier":"disabled" });
+          };
+          acts.appendChild(br); acts.appendChild(tg); it.appendChild(acts);
+        }
+        list.appendChild(it);
+      });
+    }).catch(function(e){ list.textContent="Помилка: "+e.message; });
+  }
+  function patchUser(id, body){
+    api("/users/"+id,{ method:"PATCH", body:body }).then(function(){ showToast("Збережено"); loadUsers(); })
+      .catch(function(e){ showToast("Помилка: "+e.message); });
+  }
+  document.getElementById("usersBtn").onclick=openUsers;
+  document.getElementById("usBack").onclick=closeUsers;
+  document.getElementById("usClose").onclick=closeUsers;
+  document.getElementById("usAdd").onclick=function(){
+    var email=document.getElementById("usEmail").value.trim();
+    var branch=document.getElementById("usBranch").value.trim();
+    var role=document.getElementById("usRole").value;
+    var err=document.getElementById("usErr"); err.textContent="";
+    if(!email){ err.textContent="Вкажи пошту"; return; }
+    api("/users",{ method:"POST", body:{ email:email, branch:branch, role:role } }).then(function(u){
+      document.getElementById("usEmail").value=""; document.getElementById("usBranch").value="";
+      document.getElementById("usRole").value="cashier";
+      showToast("Додано "+u.email); loadUsers();
+    }).catch(function(e){ err.textContent=e.message; });
+  };
+
+  // --- надіслати на сервер (Push) ---
+  // тап по ☁ — одразу надіслати з міткою «дата час»; утримання — вікно з міткою й касою
+  var lastQuick=0;
+  function pushNow(label, register){
+    var owner=authUser.id;
+    var body={
+      client_id: uid(),                         // сервер відкине повтор із тим самим id
+      branch: authUser.branch||"", register: register||"", label: label||defaultLabel(),
+      total: grandTotal()/100, pieces: totalPieces(), payload: buildExport()
+    };
+    api("/snapshots",{method:"POST",body:body}).then(function(){
+      showToast("Надіслано ✓  ·  утримуй ☁, щоб додати мітку"); flushQueue();
+    }, function(e){
+      if(!keepQueued(e)){ showToast("Не надіслано: "+e.message); return; }
+      queuePush(body, owner);
+      if(e.status===401){ if(confirm("Сесія скінчилась, знімок у черзі. Увійти зараз?")) login(); }
+      else showToast("Немає звʼязку — знімок у черзі");
+    });
+  }
+  function quickPush(){
+    if(!authUser){ ssSet(PENDING_KEY,"1"); login(); return; }   // після входу надішлемо
+    if(Date.now()-lastQuick<2000) return;       // подвійний тап не шле двічі
+    if(!grandTotal()){ showToast("Сума 0 — нема що надсилати"); return; }
+    lastQuick=Date.now();
+    pushNow(defaultLabel(), "");
+  }
+  function openPush(){
+    if(!authUser){ login(); return; }
+    document.getElementById("pushLabel").value=defaultLabel();
+    document.getElementById("pushReg").value="";
+    document.getElementById("pushErr").textContent="";
+    mOpen("pushModal","pushBack");
+  }
+  function closePush(){ mClose("pushModal","pushBack"); }
+  var pushBtn=document.getElementById("pushBtn"), holdTimer=null, held=false;
+  pushBtn.addEventListener("pointerdown",function(){
+    held=false; holdTimer=setTimeout(function(){ held=true; openPush(); },550);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(function(ev){
+    pushBtn.addEventListener(ev,function(){ clearTimeout(holdTimer); });
+  });
+  pushBtn.addEventListener("contextmenu",function(e){ e.preventDefault(); });
+  pushBtn.addEventListener("click",function(){ if(held){ held=false; return; } quickPush(); });
+  document.getElementById("pushBack").onclick=closePush;
+  document.getElementById("pushCancel").onclick=closePush;
+  document.getElementById("pushSend").onclick=function(){
+    var label=document.getElementById("pushLabel").value.trim();
+    var reg=document.getElementById("pushReg").value.trim();
+    closePush(); pushNow(label, reg);
+  };
+
+  // --- офлайн-черга ---
+  // елемент: { owner: id касира, body: тіло запиту }; шлемо лише свої — чужі чекають свого власника
+  function normItem(it){ return (it && it.body) ? it : { owner:null, body:it }; }   // старий формат
+  function readQueue(){
+    try{ var q=JSON.parse(lsGet(QUEUE_KEY)||"[]"); return Array.isArray(q)?q.map(normItem):[]; }
+    catch(e){ return []; }
+  }
+  function writeQueue(q){ lsSet(QUEUE_KEY,JSON.stringify(q)); updatePushBadge(); }
+  function mine(it){ return it.owner==null || (!!authUser && it.owner===authUser.id); }
+  function queuePush(body, owner){ var q=readQueue(); q.push({ owner:owner, body:body }); writeQueue(q); }
+  function dropQueued(cid){ writeQueue(readQueue().filter(function(it){ return it.body.client_id!==cid; })); }
+  function updatePushBadge(){ var b=document.getElementById("qBadge"); if(!b)return;
+    var q=readQueue(), n=authUser ? q.filter(mine).length : q.length;
+    if(n>0){ b.textContent=n; b.classList.add("on"); } else b.classList.remove("on"); }
+  var flushing=false;
+  function flushQueue(){
+    if(!authUser || flushing) return;
+    var it=readQueue().filter(mine)[0]; if(!it) return;
+    flushing=true;
+    api("/snapshots",{method:"POST",body:it.body}).then(function(){
+      flushing=false; dropQueued(it.body.client_id);
+      if(readQueue().filter(mine).length) flushQueue(); else showToast("Черга надіслана ✓");
+    }, function(e){
+      flushing=false;
+      if(keepQueued(e)) return;                 // спробуємо пізніше
+      dropQueued(it.body.client_id);            // сервер відхилив — не блокуємо решту черги
+      showToast("Знімок із черги відхилено: "+e.message); flushQueue();
+    });
+  }
+
+  // --- історія / Pull ---
+  var hxBranch=document.getElementById("hxBranch");
+  function openHistory(){
+    if(!authUser){ login(); return; }
+    var admin=authUser.role==="admin";
+    hxBranch.style.display=admin?"":"none";
+    if(admin) fillBranches();
+    mOpen("hxModal","hxBack"); loadHistory();
+  }
+  // адмін обирає точку; список точок — з касирів
+  function fillBranches(){
+    api("/users").then(function(us){
+      var cur=hxBranch.value, seen={};
+      hxBranch.innerHTML="<option value=''>Усі точки</option>";
+      us.forEach(function(u){
+        if(!u.branch || seen[u.branch]) return; seen[u.branch]=1;
+        var o=document.createElement("option"); o.value=o.textContent=u.branch; hxBranch.appendChild(o);
+      });
+      hxBranch.value=cur;
+    }).catch(function(){});
+  }
+  hxBranch.onchange=loadHistory;
+  function loadHistory(){
+    var list=document.getElementById("hxList"); list.textContent="Завантаження…";
+    var allBranches=authUser.role==="admin" && !hxBranch.value;
+    api("/snapshots?limit=200"+(hxBranch.value?"&branch="+encodeURIComponent(hxBranch.value):"")).then(function(rows){
+      list.innerHTML="";
+      if(!rows.length){ list.textContent="Знімків ще немає."; return; }
+      list.appendChild(summary(rows, allBranches));
+      list.appendChild(secHead("Знімки"));
+      rows.slice(0,50).forEach(function(s){
+        var it=document.createElement("div"); it.className="hxitem"; it.setAttribute("role","button");
+        var d=new Date(s.created_at);
+        it.innerHTML="<div class='hx1'>"+esc(s.label||("Знімок #"+s.id))+"</div>"+
+          "<div class='hx2'>"+esc(s.email)+(allBranches&&s.branch?(" · "+esc(s.branch)):"")+
+          (s.register?(" · "+esc(s.register)):"")+" · "+esc(d.toLocaleString("uk-UA"))+"</div>"+
+          "<div class='hx3'>"+fmt(Math.round((Number(s.total)||0)*100))+" · "+fmtN(Number(s.pieces)||0)+" шт</div>";
+        it.onclick=function(){ loadSnapshot(s.id); };
+        if(authUser.role==="admin" || s.user_id===authUser.id){
+          var del=document.createElement("button"); del.className="hxdel"; del.textContent="🗑"; del.title="Видалити";
+          del.onclick=function(ev){
+            ev.stopPropagation();
+            if(!confirm("Видалити знімок «"+(s.label||("#"+s.id))+"»?")) return;
+            api("/snapshots/"+s.id,{ method:"DELETE" }).then(function(){ showToast("Видалено"); loadHistory(); })
+              .catch(function(e){ showToast("Помилка: "+e.message); });
+          };
+          it.appendChild(del);
+        }
+        list.appendChild(it);
+      });
+    }).catch(function(e){ list.textContent="Помилка: "+e.message; });
+  }
+  // підсумок: по днях — останній знімок кожної каси (rows уже новіші спершу)
+  function summary(rows, withBranch){
+    var box=document.createElement("div"); box.className="hxsum";
+    var days=[], byDay={};
+    rows.forEach(function(s){
+      var day=String(s.created_at).slice(0,10);
+      if(!byDay[day]){ if(days.length>=7) return; byDay[day]={}; days.push(day); }
+      var key=(s.register||"Без каси")+(withBranch&&s.branch?(" · "+s.branch):"");
+      if(!byDay[day][key]) byDay[day][key]=s;
+    });
+    days.forEach(function(day){
+      var p=day.split("-");
+      box.appendChild(secHead("Підсумок · "+p[2]+"."+p[1]+"."+p[0]));
+      Object.keys(byDay[day]).sort().forEach(function(k){
+        var s=byDay[day][k], t=String(s.created_at).slice(11,16);
+        box.appendChild(rowEl(k+" · "+t, fmt(Math.round((Number(s.total)||0)*100)), "", null));
+      });
+    });
+    return box;
+  }
+  function closeHx(){ mClose("hxModal","hxBack"); }
+  document.getElementById("histBtn").onclick=openHistory;
+  document.getElementById("hxBack").onclick=closeHx;
+  document.getElementById("hxClose").onclick=closeHx;
+  function loadSnapshot(id){
+    if(!confirmReplace()) return;
+    api("/snapshots/"+id).then(function(s){
+      if(applyImport(s.payload)){ closeHx(); closeSheet(); showToast("Завантажено знімок"); }
+    }).catch(function(e){ showToast("Помилка: "+e.message); });
+  }
+
+  function initCloud(){
+    loadAuth(); renderAuthArea();
+    // старі елементи черги без client_id: даємо id один раз, щоб повтори не дублювались
+    writeQueue(readQueue().map(function(it){ if(!it.body.client_id) it.body.client_id=uid(); return it; }));
+    window.addEventListener("online", function(){ if(authUser) refreshMe(false); });
+    setInterval(flushQueue, 60000);           // сервер/таблиця могли бути недоступні, а мережа — є
+    if(location.hash==="#login"){             // повернулись із входу Access
+      history.replaceState(null,"",location.pathname+location.search);
+      refreshMe(true);
+    } else if(authUser) refreshMe(false);     // перевірити сесію й роль; потім дослати чергу
+  }
+
+  // ---- старт ----
+  load();
+  expInput.value=state.expected||"";
+  slider.value=state.kasy; kasaNum.textContent=state.kasy;
+  renderBlocks();
+  refreshTotals();
+  initCloud();
+  if("serviceWorker" in navigator){        // офлайн-запуск і встановлення як застосунок
+    window.addEventListener("load",function(){ navigator.serviceWorker.register("/sw.js").catch(function(){}); });
+  }
+})();
+</script>
+</body>
+</html>
