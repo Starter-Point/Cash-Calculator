@@ -1,0 +1,16 @@
+# секрети: ключ service account і змінні оточення
+secrets/
+.env
+# збірка
+server/target/
+assets/ocr-samples/
+
+.env
+*.log
+*.pem
+*.key
+*.keystore
+*.p12
+*.jks
+*.pfx
+.DS_Store
